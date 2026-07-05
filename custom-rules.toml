@@ -1,0 +1,673 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# CredScan Custom Rules — enhanced gitleaks config
+# ═══════════════════════════════════════════════════════════════════════════════
+
+title = "CredScan — custom rules"
+
+minVersion = "v8.25.0"
+
+# ─── Global allowlist ─────────────────────────────────────────────────────────
+[allowlist]
+description = "global allow lists"
+paths = [
+    '''gitleaks\.toml''',
+    '''custom-rules\.toml''',
+    '''(?i)\.(?:bmp|gif|jpe?g|png|svg|tiff?)$''',
+    '''(?i)\.(?:eot|[ot]tf|woff2?)$''',
+    '''(?i)\.(?:docx?|xlsx?|pdf|bin|socket|vsidx|v2|suo|wsuo|.dll|pdb|exe|gltf)$''',
+    '''go\.(?:mod|sum|work(?:\.sum)?)$''',
+    '''(?:^|/)vendor/modules\.txt$''',
+    '''(?:^|/)vendor/(?:github\.com|golang\.org/x|google\.golang\.org|gopkg\.in)(?:/.*)?$''',
+    '''(?:^|/)node_modules(?:/.*)?$''',
+    '''(?:^|/)(?:deno\.lock|npm-shrinkwrap\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$''',
+    '''(?:^|/)bower_components(?:/.*)?$''',
+    '''(?i)(?:^|/)(?:v?env|virtualenv)/lib(?:64)?(?:/.*)?$''',
+    '''(?:^|/)\.git$''',
+    '''\.gitleaksignore$''',
+]
+regexes = [
+    '''(?i)^true|false|null$''',
+    '''^\$(?:\d+|{\d+})$''',
+    '''^\$(?:[A-Z_]+|[a-z_]+)$''',
+    '''^\${(?:[A-Z_]+|[a-z_]+)}$''',
+    '''^\{\{[ \t]*[\w ().|]+[ \t]*}}$''',
+    '''^\$\{\{[ \t]*(?:(?:env|github|secrets|vars)(?:\.[A-Za-z]\w+)+[\w "'&./=|]*)[ \t]*}}$''',
+    '''^%(?:[A-Z_]+|[a-z_]+)%$''',
+    '''^\{\d{0,2}}$''',
+    '''^@(?:[A-Z_]+|[a-z_]+)@$''',
+    '''^/Users/(?i)[a-z0-9]+/[\w .-/]+$''',
+    '''^/(?:bin|etc|home|opt|tmp|usr|var)/[\w ./-]+$''',
+    '''^(?:example|test|dummy|placeholder|your|xxx|fake|mock|sample|dummy)$''',
+]
+stopwords = [
+    "014df517-39d1-4453-b7b3-9930c563627c",
+    "abcdefghijklmnopqrstuvwxyz",
+    "example",
+    "test",
+    "dummy",
+    "placeholder",
+]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# AWS
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "aws-access-key"
+description = "AWS Access Key ID (AKIA*). Long-lived IAM credentials — full AWS console/CLI access."
+regex = '''(?:^|[^A-Za-z0-9/+=])(AKIA[0-9A-Z]{16})(?:[^A-Za-z0-9/+=]|$)'''
+entropy = 3
+keywords = ["AKIA"]
+tags = ["aws", "cloud", "critical"]
+
+[[rules]]
+id = "aws-secret-key"
+description = "AWS Secret Access Key in common variable names."
+regex = '''(?i)(?:aws[_\-]?secret[_\-]?access[_\-]?key|AWS_SECRET_ACCESS_KEY)\s*[:=]\s*["']?([A-Za-z0-9/+=]{40})["']?'''
+entropy = 4.5
+keywords = ["aws_secret", "SECRET_ACCESS_KEY"]
+tags = ["aws", "cloud", "critical"]
+
+[[rules]]
+id = "aws-session-token"
+description = "AWS Session Token — temporary credentials from STS."
+regex = '''(?i)(?:aws[_\-]?session[_\-]?token|AWS_SESSION_TOKEN)\s*[:=]\s*["']?([A-Za-z0-9/+=]{100,})["']?'''
+entropy = 4
+keywords = ["session_token", "SESSION_TOKEN"]
+tags = ["aws", "cloud"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# OpenAI
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "openai-project-key"
+description = "OpenAI Project-scoped API Key (sk-proj-*). Billing + full API access."
+regex = '''(?:^|[^A-Za-z0-9_-])(sk-proj-[A-Za-z0-9_-]{80,})(?:[^A-Za-z0-9_-]|$)'''
+entropy = 4.5
+keywords = ["sk-proj-"]
+tags = ["openai", "ai", "critical"]
+
+[[rules]]
+id = "openai-legacy-key"
+description = "OpenAI Legacy API Key (sk-*). Full API access."
+regex = '''(?:^|[^A-Za-z0-9_-])(sk-[A-Za-z0-9]{48})(?:[^A-Za-z0-9_-]|$)'''
+entropy = 4.5
+keywords = ["sk-"]
+tags = ["openai", "ai", "critical"]
+
+[[rules]]
+id = "openai-service-account"
+description = "OpenAI Service Account Key (sk-svcacct-*)."
+regex = '''(?:^|[^A-Za-z0-9_-])(sk-svcacct-[A-Za-z0-9_-]{80,})(?:[^A-Za-z0-9_-]|$)'''
+entropy = 4.5
+keywords = ["sk-svcacct-"]
+tags = ["openai", "ai", "critical"]
+
+[[rules]]
+id = "openai-org-id"
+description = "OpenAI Organization ID."
+regex = '''(?:^|[^A-Za-z0-9_-])(org-[A-Za-z0-9]{20,})(?:[^A-Za-z0-9_-]|$)'''
+entropy = 3
+keywords = ["org-"]
+tags = ["openai", "ai", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Anthropic
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "anthropic-api-key"
+description = "Anthropic API Key (sk-ant-api*). Full Claude API access."
+regex = '''(?:^|[^A-Za-z0-9_-])(sk-ant-api0[0-9]-[A-Za-z0-9_-]{80,})(?:[^A-Za-z0-9_-]|$)'''
+entropy = 4.5
+keywords = ["sk-ant-api"]
+tags = ["anthropic", "ai", "critical"]
+
+[[rules]]
+id = "anthropic-oauth-token"
+description = "Anthropic OAuth Token (sk-ant-oat*). OAuth session token."
+regex = '''(?:^|[^A-Za-z0-9_-])(sk-ant-oat0[0-9]-[A-Za-z0-9_-]{80,})(?:[^A-Za-z0-9_-]|$)'''
+entropy = 4.5
+keywords = ["sk-ant-oat"]
+tags = ["anthropic", "ai", "critical"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# OpenRouter
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "openrouter-api-key"
+description = "OpenRouter API Key (sk-or-v1-*). Multi-model gateway access."
+regex = '''(?:^|[^A-Za-z0-9_-])(sk-or-v1-[A-Za-z0-9]{64,})(?:[^A-Za-z0-9_-]|$)'''
+entropy = 4.5
+keywords = ["sk-or-v1-"]
+tags = ["openrouter", "ai", "critical"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# GitHub
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "github-pat"
+description = "GitHub Personal Access Token (classic). Full repo/user/org access."
+regex = '''(?:^|[^A-Za-z0-9_])(ghp_[A-Za-z0-9]{36})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4.5
+keywords = ["ghp_"]
+tags = ["github", "critical"]
+
+[[rules]]
+id = "github-fine-grained-pat"
+description = "GitHub Fine-grained Personal Access Token."
+regex = '''(?:^|[^A-Za-z0-9_])(github_pat_[A-Za-z0-9_]{82})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4.5
+keywords = ["github_pat_"]
+tags = ["github", "critical"]
+
+[[rules]]
+id = "github-oauth-access-token"
+description = "GitHub OAuth Access Token."
+regex = '''(?:^|[^A-Za-z0-9_])(gho_[A-Za-z0-9]{36})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4.5
+keywords = ["gho_"]
+tags = ["github", "critical"]
+
+[[rules]]
+id = "github-app-token"
+description = "GitHub App installation/user token."
+regex = '''(?:^|[^A-Za-z0-9_])((?:ghu|ghs)_[A-Za-z0-9]{36})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4.5
+keywords = ["ghu_", "ghs_"]
+tags = ["github", "critical"]
+
+[[rules]]
+id = "github-refresh-token"
+description = "GitHub Refresh Token."
+regex = '''(?:^|[^A-Za-z0-9_])(ghr_[A-Za-z0-9]{36})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4.5
+keywords = ["ghr_"]
+tags = ["github", "critical"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Google
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "google-api-key"
+description = "Google API Key (AIza*). Access to Google Cloud APIs."
+regex = '''(?:^|[^A-Za-z0-9_-])(AIza[0-9A-Za-z_-]{35})(?:[^A-Za-z0-9_-]|$)'''
+entropy = 4.5
+keywords = ["AIza"]
+tags = ["google", "cloud", "high"]
+
+[[rules]]
+id = "google-oauth-client-id"
+description = "Google OAuth 2.0 Client ID."
+regex = '''(?:^|[^0-9])([0-9]+-[0-9A-Za-z_]{32}\.apps\.googleusercontent\.com)(?:[^A-Za-z0-9_.]|$)'''
+entropy = 3
+keywords = ["googleusercontent.com"]
+tags = ["google", "oauth", "medium"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Slack
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "slack-bot-token"
+description = "Slack Bot Token (xoxb-*). Bot user access."
+regex = '''(?:^|[^A-Za-z0-9-])(xoxb-[0-9]{10,13}-[0-9]{10,13}-[a-zA-Z0-9]{24})(?:[^A-Za-z0-9-]|$)'''
+entropy = 4.5
+keywords = ["xoxb-"]
+tags = ["slack", "critical"]
+
+[[rules]]
+id = "slack-user-token"
+description = "Slack User OAuth Token (xoxp-*). User-level access."
+regex = '''(?:^|[^A-Za-z0-9-])(xoxp-[0-9]{10,13}-[0-9]{10,13}-[0-9]{10,13}-[a-f0-9]{32})(?:[^A-Za-z0-9-]|$)'''
+entropy = 4.5
+keywords = ["xoxp-"]
+tags = ["slack", "critical"]
+
+[[rules]]
+id = "slack-webhook-url"
+description = "Slack Incoming Webhook URL."
+regex = '''(?:https://hooks\.slack\.com/services/T[A-Z0-9]{8}/B[A-Z0-9]{8}/[a-zA-Z0-9]{24})'''
+entropy = 4
+keywords = ["hooks.slack.com"]
+tags = ["slack", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Stripe
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "stripe-live-secret-key"
+description = "Stripe Live Secret Key (sk_live_*). Production payment access."
+regex = '''(?:^|[^A-Za-z0-9_])(sk_live_[0-9a-zA-Z]{24,})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4.5
+keywords = ["sk_live_"]
+tags = ["stripe", "payment", "critical"]
+
+[[rules]]
+id = "stripe-test-secret-key"
+description = "Stripe Test Secret Key (sk_test_*). Test payment access."
+regex = '''(?:^|[^A-Za-z0-9_])(sk_test_[0-9a-zA-Z]{24,})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4
+keywords = ["sk_test_"]
+tags = ["stripe", "payment", "medium"]
+
+[[rules]]
+id = "stripe-live-publishable-key"
+description = "Stripe Live Publishable Key (pk_live_*)."
+regex = '''(?:^|[^A-Za-z0-9_])(pk_live_[0-9a-zA-Z]{24,})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4
+keywords = ["pk_live_"]
+tags = ["stripe", "payment", "medium"]
+
+[[rules]]
+id = "stripe-webhook-secret"
+description = "Stripe Webhook Signing Secret (whsec_*)."
+regex = '''(?:^|[^A-Za-z0-9_])(whsec_[0-9a-zA-Z]{32,})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4.5
+keywords = ["whsec_"]
+tags = ["stripe", "payment", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Telegram
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "telegram-bot-token"
+description = "Telegram Bot Token. Full bot API access."
+regex = '''(?:^|[^0-9])([0-9]{8,10}:[A-Za-z0-9_-]{35})(?:[^A-Za-z0-9_-]|$)'''
+entropy = 4.5
+keywords = [":", "bot"]
+tags = ["telegram", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Discord
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "discord-bot-token"
+description = "Discord Bot Token. Bot API access."
+regex = '''(?:^|[^A-Za-z0-9.])([MN][A-Za-z0-9]{23,}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,})(?:[^A-Za-z0-9._-]|$)'''
+entropy = 4.5
+keywords = ["."]
+tags = ["discord", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Twilio
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "twilio-api-key"
+description = "Twilio API Key."
+regex = '''(?:^|[^A-Za-z0-9])(SK[a-f0-9]{32})(?:[^A-Za-z0-9]|$)'''
+entropy = 4.5
+keywords = ["SK"]
+tags = ["twilio", "high"]
+
+[[rules]]
+id = "twilio-account-sid"
+description = "Twilio Account SID."
+regex = '''(?:^|[^A-Za-z0-9])(AC[a-f0-9]{32})(?:[^A-Za-z0-9]|$)'''
+entropy = 4
+keywords = ["AC"]
+tags = ["twilio", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SendGrid
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "sendgrid-api-key"
+description = "SendGrid API Key (SG.*). Email sending access."
+regex = '''(?:^|[^A-Za-z0-9._-])(SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43})(?:[^A-Za-z0-9._-]|$)'''
+entropy = 5
+keywords = ["SG."]
+tags = ["sendgrid", "email", "critical"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# HuggingFace
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "huggingface-token"
+description = "HuggingFace Access Token (hf_*). Model hub + inference access."
+regex = '''(?:^|[^A-Za-z0-9_])(hf_[A-Za-z0-9]{34,})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4.5
+keywords = ["hf_"]
+tags = ["huggingface", "ai", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# DigitalOcean
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "digitalocean-token"
+description = "DigitalOcean Personal Access Token (dop_v1_* or do_v1_*)."
+regex = '''(?:^|[^A-Za-z0-9_])((?:dop|do)_v1_[a-f0-9]{64})(?:[^A-Za-z0-9_]|$)'''
+entropy = 5
+keywords = ["dop_v1_", "do_v1_"]
+tags = ["digitalocean", "cloud", "critical"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# npm / PyPI
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "npm-access-token"
+description = "npm Access Token (npm_*). Package publish access."
+regex = '''(?:^|[^A-Za-z0-9_])(npm_[A-Za-z0-9]{36})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4.5
+keywords = ["npm_"]
+tags = ["npm", "registry", "high"]
+
+[[rules]]
+id = "pypi-token"
+description = "PyPI API Token (pypi-*). Package upload access."
+regex = '''(?:^|[^A-Za-z0-9_-])(pypi-[A-Za-z0-9_-]{60,})(?:[^A-Za-z0-9_-]|$)'''
+entropy = 5
+keywords = ["pypi-"]
+tags = ["pypi", "registry", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Cloudflare
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "cloudflare-api-token"
+description = "Cloudflare API Token."
+regex = '''(?:^|[^A-Za-z0-9_-])([A-Za-z0-9_-]{40})(?:[^A-Za-z0-9_-]|$)'''
+entropy = 4.5
+keywords = ["cloudflare", "CLOUDFLARE"]
+tags = ["cloudflare", "cdn", "high"]
+
+[[rules]]
+id = "cloudflare-global-api-key"
+description = "Cloudflare Global API Key (40 hex chars)."
+regex = '''(?i)(?:cloudflare[_\-]?api[_\-]?key|CLOUDFLARE_API_KEY)\s*[:=]\s*["']?([0-9a-f]{37})["']?'''
+entropy = 4.5
+keywords = ["cloudflare"]
+tags = ["cloudflare", "cdn", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Shopify
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "shopify-access-token"
+description = "Shopify Private App Access Token (shpat_*)."
+regex = '''(?:^|[^A-Za-z0-9_])(shpat_[a-fA-F0-9]{32})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4.5
+keywords = ["shpat_"]
+tags = ["shopify", "ecommerce", "critical"]
+
+[[rules]]
+id = "shopify-api-key"
+description = "Shopify API Key (shpka_*)."
+regex = '''(?:^|[^A-Za-z0-9_])(shpka_[a-fA-F0-9]{32})(?:[^A-Za-z0-9_]|$)'''
+entropy = 4.5
+keywords = ["shpka_"]
+tags = ["shopify", "ecommerce", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Database URLs
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "database-url"
+description = "Database connection string with embedded password."
+regex = '''(?:mongodb(\+srv)?|postgres(ql)?|mysql|redis|amqp|mssql):\/\/[^:]+:[^@]+@[^/\s"']+'''
+entropy = 4
+keywords = ["://", "@"]
+tags = ["database", "critical"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Private Keys
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "rsa-private-key"
+description = "RSA Private Key."
+regex = '''-----BEGIN RSA PRIVATE KEY-----'''
+keywords = ["BEGIN RSA PRIVATE KEY"]
+tags = ["crypto", "critical"]
+
+[[rules]]
+id = "ec-private-key"
+description = "EC Private Key."
+regex = '''-----BEGIN EC PRIVATE KEY-----'''
+keywords = ["BEGIN EC PRIVATE KEY"]
+tags = ["crypto", "critical"]
+
+[[rules]]
+id = "generic-private-key"
+description = "Generic Private Key (PKCS#8)."
+regex = '''-----BEGIN PRIVATE KEY-----'''
+keywords = ["BEGIN PRIVATE KEY"]
+tags = ["crypto", "critical"]
+
+[[rules]]
+id = "dsa-private-key"
+description = "DSA Private Key."
+regex = '''-----BEGIN DSA PRIVATE KEY-----'''
+keywords = ["BEGIN DSA PRIVATE KEY"]
+tags = ["crypto", "critical"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Generic / Env
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "generic-api-key-assignment"
+description = "Generic API key or secret assigned in code."
+regex = '''(?i)(?:api[_\-]?key|api[_\-]?secret|access[_\-]?token|auth[_\-]?token|secret[_\-]?key)\s*[:=]\s*["']([A-Za-z0-9_\-/+=]{20,})["']'''
+entropy = 4
+keywords = ["api_key", "api_secret", "access_token", "auth_token", "secret_key"]
+tags = ["generic", "medium"]
+
+[[rules]]
+id = "generic-password-assignment"
+description = "Generic password assigned in code."
+regex = '''(?i)(?:password|passwd|pwd)\s*[:=]\s*["']([^"'\s]{8,})["']'''
+entropy = 3.5
+keywords = ["password", "passwd", "pwd"]
+tags = ["generic", "password", "high"]
+
+[[rules]]
+id = "generic-secret-assignment"
+description = "Generic secret/token assigned in code."
+regex = '''(?i)(?:secret|token)\s*[:=]\s*["']([A-Za-z0-9_\-/+=]{16,})["']'''
+entropy = 4
+keywords = ["secret", "token"]
+tags = ["generic", "medium"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# JWT
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "jwt-token"
+description = "JSON Web Token (JWT)."
+regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+'''
+entropy = 4.5
+keywords = ["eyJ"]
+tags = ["jwt", "auth", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Atlassian
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "atlassian-api-token"
+description = "Atlassian API Token."
+regex = '''(?i)(?:atlassian[_\-]?api[_\-]?token|ATLASSIAN_API_TOKEN)\s*[:=]\s*["']?([A-Za-z0-9]{24})["']?'''
+entropy = 4
+keywords = ["atlassian"]
+tags = ["atlassian", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Datadog
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "datadog-api-key"
+description = "Datadog API Key."
+regex = '''(?i)(?:datadog[_\-]?api[_\-]?key|DD_API_KEY)\s*[:=]\s*["']?([a-f0-9]{32})["']?'''
+entropy = 4.5
+keywords = ["datadog", "DD_API_KEY"]
+tags = ["datadog", "monitoring", "high"]
+
+[[rules]]
+id = "datadog-app-key"
+description = "Datadog Application Key."
+regex = '''(?i)(?:datadog[_\-]?app[_\-]?key|DD_APP_KEY)\s*[:=]\s*["']?([a-f0-9]{40})["']?'''
+entropy = 4.5
+keywords = ["datadog", "DD_APP_KEY"]
+tags = ["datadog", "monitoring", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Algolia
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "algolia-api-key"
+description = "Algolia API Key."
+regex = '''(?i)(?:algolia[_\-]?api[_\-]?key|ALGOLIA_API_KEY)\s*[:=]\s*["']?([a-f0-9]{32})["']?'''
+entropy = 4.5
+keywords = ["algolia", "ALGOLIA"]
+tags = ["algolia", "search", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Airtable
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "airtable-api-key"
+description = "Airtable API Key."
+regex = '''(?i)(?:airtable[_\-]?api[_\-]?key|AIRTABLE_API_KEY)\s*[:=]\s*["']?([A-Za-z0-9]{34})["']?'''
+entropy = 4.5
+keywords = ["airtable", "AIRTABLE"]
+tags = ["airtable", "database", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Contentful
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "contentful-delivery-token"
+description = "Contentful Delivery API Token."
+regex = '''(?i)(?:contentful[_\-]?delivery[_\-]?api[_\-]?token|CONTENTFUL_DELIVERY_TOKEN)\s*[:=]\s*["']?([A-Za-z0-9_-]{40,})["']?'''
+entropy = 4.5
+keywords = ["contentful", "CONTENTFUL"]
+tags = ["contentful", "cms", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Cohere
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "cohere-api-key"
+description = "Cohere API Key."
+regex = '''(?i)(?:cohere[_\-]?api[_\-]?key|COHERE_API_KEY)\s*[:=]\s*["']?([A-Za-z0-9]{40})["']?'''
+entropy = 4.5
+keywords = ["cohere", "COHERE"]
+tags = ["cohere", "ai", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Vercel
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "vercel-token"
+description = "Vercel Access Token."
+regex = '''(?i)(?:vercel[_\-]?token|VERCEL_TOKEN)\s*[:=]\s*["']?([A-Za-z0-9]{24})["']?'''
+entropy = 4
+keywords = ["vercel", "VERCEL"]
+tags = ["vercel", "hosting", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Netlify
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "netlify-auth-token"
+description = "Netlify Personal Access Token."
+regex = '''(?i)(?:netlify[_\-]?auth[_\-]?token|NETLIFY_AUTH_TOKEN)\s*[:=]\s*["']?([A-Za-z0-9_-]{40,})["']?'''
+entropy = 4.5
+keywords = ["netlify", "NETLIFY"]
+tags = ["netlify", "hosting", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Sentry
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "sentry-dsn"
+description = "Sentry DSN with embedded key."
+regex = '''https://[a-f0-9]+@[a-z0-9.-]+/[0-9]+'''
+entropy = 4
+keywords = ["sentry"]
+tags = ["sentry", "error-tracking", "medium"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Firebase
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "firebase-key"
+description = "Firebase Cloud Messaging Server Key."
+regex = '''(?:^|[^A-Za-z0-9_-])(AAAA[A-Za-z0-9_-]{7}:[A-Za-z0-9_-]{140})(?:[^A-Za-z0-9_-]|$)'''
+entropy = 4.5
+keywords = ["AAAA"]
+tags = ["firebase", "google", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Supabase
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "supabase-service-role-key"
+description = "Supabase Service Role Key (JWT)."
+regex = '''(?:^|[^A-Za-z0-9_])(eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6)(?:[^A-Za-z0-9_]|$)'''
+entropy = 5
+keywords = ["supabase"]
+tags = ["supabase", "database", "critical"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# RapidAPI
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "rapidapi-key"
+description = "RapidAPI Key."
+regex = '''(?i)(?:rapidapi[_\-]?key|RAPIDAPI_KEY)\s*[:=]\s*["']?([A-Za-z0-9_-]{50})["']?'''
+entropy = 4.5
+keywords = ["rapidapi", "RAPIDAPI"]
+tags = ["rapidapi", "api-marketplace", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Asana
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "asana-personal-access-token"
+description = "Asana Personal Access Token."
+regex = '''(?i)(?:asana[_\-]?access[_\-]?token|ASANA_ACCESS_TOKEN)\s*[:=]\s*["']?([0-9]{16})["']?'''
+entropy = 3.5
+keywords = ["asana", "ASANA"]
+tags = ["asana", "project-management", "high"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Pinterest
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[[rules]]
+id = "pinterest-api-token"
+description = "Pinterest API Token."
+regex = '''(?i)(?:pinterest[_\-]?api[_\-]?token|PINTEREST_API_TOKEN)\s*[:=]\s*["']?([a-f0-9]{64})["']?'''
+entropy = 5
+keywords = ["pinterest", "PINTEREST"]
+tags = ["pinterest", "social", "high"]
