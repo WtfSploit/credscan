@@ -1,0 +1,5 @@
+/credscan
+/tmp/
+*.exe
+*.test
+*.out
